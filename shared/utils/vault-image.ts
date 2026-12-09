@@ -7,8 +7,10 @@ export const imageTypes: Record<string, string> = {
   avif: 'image/avif',
 }
 
-export const maxImageBytes = 10 * 1024 * 1024
-export const maxAttachmentBytes = 20 * 1024 * 1024
+// Base64 expands 3 MiB to 4 MiB, leaving room for the note in a Vercel request.
+export const maxAttachments = 20
+export const maxAttachmentBytes = 3 * 1024 * 1024
+export const maxSaveRequestBytes = 4_500_000
 export const vaultImageDragType = 'application/x-vault-image'
 
 export function imageType(path: string) {

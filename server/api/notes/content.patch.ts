@@ -2,11 +2,11 @@ import { Buffer } from 'node:buffer'
 import { z } from 'zod'
 import { getGitProvider } from '~~/server/services/git'
 import { renderNote } from '~~/server/utils/markdown'
-import { imageType, isVaultPath, maxAttachmentBytes, maxImageBytes, vaultDirectory } from '~~/shared/utils/vault-image'
+import { imageType, isVaultPath, maxAttachmentBytes, maxAttachments, vaultDirectory } from '~~/shared/utils/vault-image'
 
 const upload = z.object({
   path: z.string().refine(isVaultPath),
-  data: z.base64().min(1).max(Math.ceil(maxImageBytes / 3) * 4),
+  data: z.base64().min(1).max(Math.ceil(maxAttachmentBytes / 3) * 4),
 })
 
 const saveNote = z.object({
@@ -15,7 +15,7 @@ const saveNote = z.object({
   sha: z.string().min(1),
   message: z.string().optional(),
   author: z.object({ name: z.string(), email: z.string() }).optional(),
-  attachments: z.array(upload).max(20).default([]),
+  attachments: z.array(upload).max(maxAttachments).default([]),
 })
 
 export default defineEventHandler(async (event) => {
@@ -24,8 +24,8 @@ export default defineEventHandler(async (event) => {
   const directory = [vaultDirectory(body.path), 'Img'].filter(Boolean).join('/')
   const attachments = body.attachments.map(({ path, data }) => ({ path, data: Buffer.from(data, 'base64') }))
   const paths = attachments.map(attachment => attachment.path)
-  if (new Set(paths).size !== paths.length || attachments.some(({ path, data }) =>
-    !imageType(path) || vaultDirectory(path) !== directory || data.length > maxImageBytes)) {
+  if (new Set(paths).size !== paths.length || attachments.some(({ path }) =>
+    !imageType(path) || vaultDirectory(path) !== directory)) {
     throw createError({ statusCode: 400, message: 'Invalid image attachment.' })
   }
   if (attachments.reduce((total, attachment) => total + attachment.data.length, 0) > maxAttachmentBytes)

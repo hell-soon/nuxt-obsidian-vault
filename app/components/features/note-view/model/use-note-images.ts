@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import { encodeVaultPath, imageType, imageTypes, imageUrl, localImagePath, maxAttachmentBytes, maxImageBytes, parseWikiImage, resolveWikiImage, vaultDirectory, wikiImageMatches } from '~~/shared/utils/vault-image'
+import { encodeVaultPath, imageType, imageTypes, imageUrl, localImagePath, maxAttachmentBytes, maxAttachments, parseWikiImage, resolveWikiImage, vaultDirectory, wikiImageMatches } from '~~/shared/utils/vault-image'
 
 interface PendingImage {
   file: File
@@ -20,9 +20,8 @@ export function useNoteImages(notePath: Ref<string | null>) {
     const format = (extension && imageType(file.name) && (!file.type || file.type === imageType(file.name)))
       ? extension
       : Object.entries(imageTypes).find(([, mime]) => mime === file.type)?.[0]
-    const pendingBytes = [...pending.values()].reduce((total, entry) => total + entry.file.size, 0)
-    if (!format || !file.size || file.size > maxImageBytes || pendingBytes + file.size > maxAttachmentBytes || pending.size >= 20) {
-      toast.open('Choose a supported image under 10 MiB. A note can add up to 20 files and 20 MiB per save.', 'error')
+    if (!format || !file.size || file.size > maxAttachmentBytes) {
+      toast.open('Choose a supported image up to 3 MiB.', 'error')
       return
     }
 
@@ -60,6 +59,11 @@ export function useNoteImages(notePath: Ref<string | null>) {
     const embedded = new Set([...wikiImageMatches(markdown)].map(match => parseWikiImage(match[1]!).path))
     const attachments = [...pending].filter(([path]) =>
       embedded.has('/' + path) || embedded.has(path) || markdown.includes('/' + encodeVaultPath(path)))
+    if (attachments.length > maxAttachments
+      || attachments.reduce((total, [, { file }]) => total + file.size, 0) > maxAttachmentBytes) {
+      throw new Error('A note can add up to 20 files and 3 MiB of images per save.')
+    }
+
     const result = []
     for (const [path, { file }] of attachments) {
       const data = await new Promise<string>((resolve, reject) => {

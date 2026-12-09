@@ -66,11 +66,10 @@ export class GitService {
 
   async getImage(path: string) {
     const { repo } = this.repoContext
-    const data = await this.client.get<ArrayBuffer>(`/repos/${repo}/contents/${encodeVaultPath(path)}`, {
+    return await this.client.get<ReadableStream>(`/repos/${repo}/contents/${encodeVaultPath(path)}`, {
       headers: { Accept: 'application/vnd.github.raw+json' },
-      responseType: 'arrayBuffer',
+      responseType: 'stream',
     })
-    return Buffer.from(data)
   }
 
   private async getVaultTree(ref: string) {

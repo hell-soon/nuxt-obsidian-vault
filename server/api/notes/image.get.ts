@@ -18,5 +18,5 @@ export default defineEventHandler(async (event) => {
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'private, no-store',
   })
-  return data
+  return sendStream(event, data)
 })

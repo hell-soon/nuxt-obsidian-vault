@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import { maxSaveRequestBytes } from '~~/shared/utils/vault-image'
 import CodeCopyButton from '~/components/shared/code-copy-btn/index.vue'
 import { useNoteImages } from './use-note-images'
 
@@ -53,14 +54,14 @@ export async function useNoteView() {
 
       const markdown = draft.value
       const attachments = await images.payload(markdown)
+      const body = { path: currentNote.path, content: markdown, sha: currentNote.sha, attachments }
+      if (attachments.length && new TextEncoder().encode(JSON.stringify(body)).length > maxSaveRequestBytes) {
+        toast.open('The note and its attachments are too large to save together. Remove an image and try again.', 'error')
+        return
+      }
       const response = await $fetch<{ sha: string, content: string }>('/api/notes/content', {
         method: 'PATCH',
-        body: {
-          path: currentNote.path,
-          content: markdown,
-          sha: currentNote.sha,
-          attachments,
-        },
+        body,
       })
 
       currentNote.sha = response.sha
@@ -77,7 +78,7 @@ export async function useNoteView() {
       })
     }
     catch (err: any) {
-      const message = err.data?.message || err.statusText || 'Unknown error'
+      const message = err.data?.message || err.statusText || err.message || 'Unknown error'
       toast.open(`Save failed: ${message}`, 'error')
     }
     finally {
