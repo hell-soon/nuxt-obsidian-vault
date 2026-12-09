@@ -1,3 +1,5 @@
+import type { GitService } from '~~/server/services/git/core/service'
+import type { NoteImageOptions } from './note-images'
 import type { BundledLanguage, Highlighter } from 'shiki'
 import rehypeShiki from '@shikijs/rehype'
 import rehypeAutolinkHeadings from 'rehype-autolink-headings'
@@ -9,6 +11,8 @@ import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import { createHighlighter } from 'shiki'
 import { unified } from 'unified'
+import { imageType } from '~~/shared/utils/vault-image'
+import { remarkNoteImages } from './note-images'
 import { remarkObsidianCallouts, remarkObsidianMark, remarkWikiLinks } from './markdown-plugins'
 
 const THEME = 'vitesse-dark'
@@ -66,13 +70,16 @@ async function getHighlighter() {
   return highlighterInstance
 }
 
-interface ParseMarkdownOptions {
-  currentFilePath?: string
+export async function renderNote(git: GitService, markdown: string, currentFilePath: string, newImages: string[] = []) {
+  const needsImageIndex = [...markdown.matchAll(/\[\[([^\]|\r\n]+)/g)].some(match => imageType(match[1]!))
+  const existing = needsImageIndex ? await git.getImagePaths() : []
+  const imagePaths = [...new Set([...existing, ...newImages])]
+  return await parseMarkdown(markdown, { currentFilePath, imagePaths })
 }
 
 export async function parseMarkdown(
   markdown: string,
-  options: ParseMarkdownOptions = {},
+  options: NoteImageOptions = {},
 ): Promise<string> {
   if (!markdown || typeof markdown !== 'string') {
     return ''
@@ -85,7 +92,8 @@ export async function parseMarkdown(
       .use(remarkParse)
       .use(remarkGfm)
       .use(remarkBreaks)
-      .use(remarkWikiLinks, { currentFilePath: options.currentFilePath })
+      .use(remarkNoteImages, options)
+      .use(remarkWikiLinks, options)
       .use(remarkObsidianCallouts)
       .use(remarkObsidianMark)
       .use(remarkRehype, {
@@ -112,7 +120,7 @@ export async function parseMarkdown(
   }
   catch (error) {
     console.error('[parseMarkdown] Error processing markdown:', error)
-    return `<pre>${markdown}</pre>`
+    return '<p>Unable to render this note.</p>'
   }
 }
 

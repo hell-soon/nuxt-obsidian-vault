@@ -47,6 +47,8 @@ export async function useFileTree() {
     else {
       treeData.value = []
     }
+    if (newVal && expandedNodes.value.length)
+      void handleExpandedChange(expandedNodes.value)
   }, { immediate: true })
 
   async function handleExpandedChange(newExpandedState: string[]) {

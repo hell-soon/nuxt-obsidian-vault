@@ -1,5 +1,7 @@
 import { getGitProvider } from '~~/server/services/git'
 
+import { renderNote } from '~~/server/utils/markdown'
+
 interface NoteData {
   path: string
   content: string
@@ -19,9 +21,7 @@ export default defineEventHandler(async (event): Promise<NoteData> => {
   try {
     const file = await git.getFile(path)
 
-    const htmlContent = await parseMarkdown(file.content || '', {
-      currentFilePath: path,
-    })
+    const htmlContent = await renderNote(git, file.content || '', path)
 
     return {
       path: file.path,

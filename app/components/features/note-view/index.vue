@@ -6,6 +6,8 @@ import { useNoteView } from './model/use-note-view'
 const {
   filePath,
   note,
+  draft,
+  images,
   pending,
   error,
   isEditMode,
@@ -66,7 +68,7 @@ const pathParts = computed(() => {
         <button
           class="toolbar-btn"
           :class="{ primary: isEditMode }"
-          :disabled="isSaving"
+          :disabled="isSaving || !note"
           @click="handleMainAction"
         >
           <loader2
@@ -92,6 +94,7 @@ const pathParts = computed(() => {
           v-if="isEditMode"
           class="toolbar-btn"
           :class="{ danger: isEditMode }"
+          :disabled="isSaving"
           @click="cancelEditing"
         >
           <span
@@ -140,7 +143,9 @@ const pathParts = computed(() => {
         <note-editor
           v-else
           :key="note.path"
-          v-model="note.markdown"
+          v-model="draft"
+          :images="images"
+          :readonly="isSaving"
         />
       </template>
     </div>

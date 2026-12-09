@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { ChevronRight, FileText, Folder, FolderOpen, Loader2 } from 'lucide-vue-next'
 import { TreeItem, TreeRoot } from 'reka-ui'
+import { imageType, vaultFileUrl, vaultImageDragType } from '~~/shared/utils/vault-image'
 import { useFileTree } from './model/use-file-tree'
 
 const { treeData, expandedNodes, status, handleExpandedChange } = await useFileTree()
+function dragImage(event: DragEvent, path: string) {
+  if (!event.dataTransfer || !imageType(path))
+    return
+  event.dataTransfer.setData(vaultImageDragType, path)
+  event.dataTransfer.effectAllowed = 'copy'
+}
 </script>
 
 <template>
@@ -53,7 +60,9 @@ const { treeData, expandedNodes, status, handleExpandedChange } = await useFileT
 
         <template v-else>
           <nuxt-link
-            :to="`/notes/${item.value.id}`"
+            :to="vaultFileUrl(item.value.id)"
+            :draggable="!!imageType(item.value.id)"
+            @dragstart="dragImage($event, item.value.id)"
             class="file-link"
             active-class="active"
             @click.stop
