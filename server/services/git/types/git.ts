@@ -35,7 +35,7 @@ export interface UpdateFileOptions {
   content: string
   sha: string
   message: string
-  author: { name: string, email: string }
+  author?: { name: string, email: string }
 }
 
 export interface UpdateFileResponse {

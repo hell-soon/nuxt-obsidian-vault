@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import CodeCopyButton from '~/components/shared/code-copy-btn/index.vue'
+import { useNoteImages } from './use-note-images'
 
 interface NoteData {
   path: string
@@ -15,11 +16,15 @@ export async function useNoteView() {
   const isSaving = ref(false)
   const contentContainer = ref<HTMLDivElement>()
   const toast = useToastStore()
+  const { session } = useUserSession()
+  const draft = ref('')
 
   const filePath = computed(() => {
     const pathArray = Array.isArray(route.params.path) ? route.params.path : [route.params.path]
     return pathArray.join('/') || null
   })
+
+  const images = useNoteImages(filePath)
 
   const { data: note, pending, error } = await useFetch<NoteData>('/api/notes/content', {
     query: { path: filePath },
@@ -28,30 +33,44 @@ export async function useNoteView() {
   })
 
   async function handleMainAction() {
-    if (!isEditMode.value) {
-      isEditMode.value = true
-      return
-    }
-
-    if (!note.value)
+    const currentNote = note.value
+    if (!currentNote || isSaving.value)
       return
 
     isSaving.value = true
-
     try {
+      if (!isEditMode.value) {
+        try {
+          await images.loadPaths()
+        }
+        catch {
+          toast.open('Could not load the vault image list.', 'error')
+        }
+        draft.value = currentNote.markdown
+        isEditMode.value = true
+        return
+      }
+
+      const markdown = draft.value
+      const attachments = await images.payload(markdown)
       const response = await $fetch<{ sha: string, content: string }>('/api/notes/content', {
         method: 'PATCH',
         body: {
-          path: filePath.value,
-          content: note.value.markdown,
-          sha: note.value.sha,
+          path: currentNote.path,
+          content: markdown,
+          sha: currentNote.sha,
+          attachments,
         },
       })
 
-      note.value.sha = response.sha
-      note.value.content = response.content
-      toast.open('Note saved successfully', 'success' )
+      currentNote.sha = response.sha
+      currentNote.content = response.content
+      currentNote.markdown = markdown
+      toast.open('Note saved successfully', 'success')
       isEditMode.value = false
+      images.clear()
+      if (attachments.length)
+        void refreshNuxtData(`notes-tree-${session.value?.repo}`)
 
       nextTick(() => {
         addCopyButtonsToCodeBlocks()
@@ -59,7 +78,7 @@ export async function useNoteView() {
     }
     catch (err: any) {
       const message = err.data?.message || err.statusText || 'Unknown error'
-      console.error(`Save failed: ${message}`)
+      toast.open(`Save failed: ${message}`, 'error')
     }
     finally {
       isSaving.value = false
@@ -98,8 +117,10 @@ export async function useNoteView() {
   }
 
   function cancelEditing() {
-    isEditMode.value = false
-    isSaving.value = false
+    if (!isSaving.value) {
+      isEditMode.value = false
+      images.clear()
+    }
   }
 
 
@@ -112,6 +133,8 @@ export async function useNoteView() {
   return {
     filePath,
     note,
+    draft,
+    images,
     pending,
     error,
     isEditMode,

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { imageType } from '~~/shared/utils/vault-image'
+import ImageView from '~/components/features/image-view.vue'
 import NoteView from '~/components/features/note-view/index.vue'
 
 const route = useRoute()
@@ -18,5 +20,6 @@ useSeoMeta({
 </script>
 
 <template>
-  <note-view />
+  <image-view v-if="filePath && imageType(filePath)" :key="filePath" :path="filePath" />
+  <note-view v-else :key="filePath || ''" />
 </template>

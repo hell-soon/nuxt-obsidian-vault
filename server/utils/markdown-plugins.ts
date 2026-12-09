@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { visit } from 'unist-util-visit'
+import { imageType, resolveWikiImage, vaultFileUrl } from '~~/shared/utils/vault-image'
 
 /**
  * Remark плагин для обработки Obsidian callouts
@@ -69,6 +70,7 @@ export function remarkObsidianCallouts() {
 }
 
 interface WikiLinksOptions {
+  imagePaths?: string[]
   currentFilePath?: string
 }
 
@@ -82,7 +84,7 @@ export function remarkWikiLinks(options: WikiLinksOptions = {}) {
       const text = node.value
       const wikiLinkRegex = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g
 
-      if (!wikiLinkRegex.test(text)) {
+      if (parent?.type === 'link' || parent?.type === 'linkReference' || !wikiLinkRegex.test(text)) {
         return
       }
 
@@ -108,7 +110,17 @@ export function remarkWikiLinks(options: WikiLinksOptions = {}) {
         const cleanLink = link?.replace(/\.md$/, '')
 
         let href: string
-        if (options.currentFilePath) {
+        if (link && imageType(link)) {
+          const image = resolveWikiImage(link, options.currentFilePath || '', options.imagePaths || [])
+          if (!image) {
+            newChildren.push({ type: 'text', value: displayText })
+            lastIndex = startIndex + fullMatch.length
+            match = wikiLinkRegex.exec(text)
+            continue
+          }
+          href = vaultFileUrl(image)
+        }
+        else if (options.currentFilePath) {
           const currentDir = path.dirname(options.currentFilePath)
           if (cleanLink?.includes('/')) {
             const resolvedPath = path.join(currentDir, cleanLink)

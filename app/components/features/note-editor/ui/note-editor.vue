@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import type { EditorImages } from '../model/wiki-images'
 import { useCrepe } from '../model/use-crepe'
 
+const props = defineProps<{ images?: EditorImages, readonly?: boolean }>()
 const model = defineModel<string>()
 
 const editorRef = useTemplateRef<HTMLDivElement>('editor')
 
-useCrepe(editorRef, model)
+useCrepe(editorRef, model, props.images, () => !!props.readonly)
 </script>
 
 <template>
@@ -67,6 +69,12 @@ useCrepe(editorRef, model)
       &::before {
         content: none;
       }
+    }
+
+    [data-vault-image] img {
+      max-width: 100%;
+      height: auto;
+      vertical-align: middle;
     }
 
     .ProseMirror {
